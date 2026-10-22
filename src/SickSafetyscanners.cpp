@@ -33,6 +33,7 @@
 #include <sick_safetyscanners2/SickSafetyscanners.hpp>
 
 #include <algorithm>
+#include <exception>
 #include <vector>
 
 namespace sick {
@@ -267,7 +268,24 @@ void SickSafetyscanners::publishContaminationMeasurement(
   }
 
   sick::datastructure::ContaminationInfo info;
-  if (!m_device->requestContaminationInfo(m_device_variant, info)) {
+  bool read_ok = false;
+  // The CoLa2 request runs on a TCP session that throws on a timeout or a socket
+  // error. Uncaught it would leave the timer callback and end the node, taking
+  // the scan and output path topics down with it; a missed reading is not worth
+  // that. The next poll reopens the session (Cola2Session::open closes a stale
+  // one first), so the readings resume once the device answers again.
+  try {
+    read_ok = m_device->requestContaminationInfo(m_device_variant, info);
+  } catch (const std::exception &e) {
+    static rclcpp::Clock error_clock(RCL_STEADY_TIME);
+    RCLCPP_ERROR_THROTTLE(
+        getLogger(), error_clock, 60000,
+        "Reading the contamination measurement over CoLa2 failed: %s. Will "
+        "retry on the next poll.",
+        e.what());
+    return;
+  }
+  if (!read_ok) {
     // The base class has no node handle, so throttle against a local clock.
     static rclcpp::Clock throttle_clock(RCL_STEADY_TIME);
     RCLCPP_WARN_THROTTLE(
@@ -313,7 +331,20 @@ void SickSafetyscanners::publishContaminationScan(const rclcpp::Time &now) {
   }
 
   sick::datastructure::ContaminationScan scan;
-  if (!m_device->requestContaminationScan(scan)) {
+  bool read_ok = false;
+  // Same as publishContaminationMeasurement: a CoLa2 failure must not end the node.
+  try {
+    read_ok = m_device->requestContaminationScan(scan);
+  } catch (const std::exception &e) {
+    static rclcpp::Clock error_clock(RCL_STEADY_TIME);
+    RCLCPP_ERROR_THROTTLE(
+        getLogger(), error_clock, 60000,
+        "Reading the per beam contamination over CoLa2 failed: %s. Will retry "
+        "on the next poll.",
+        e.what());
+    return;
+  }
+  if (!read_ok) {
     static rclcpp::Clock throttle_clock(RCL_STEADY_TIME);
     RCLCPP_WARN_THROTTLE(
         getLogger(), throttle_clock, 60000,
