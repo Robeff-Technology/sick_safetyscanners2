@@ -40,6 +40,9 @@ def generate_launch_description():
         output="screen",
         emulate_tty=True,
         parameters=[LaunchConfiguration("params_file")],
+        # Surucu tarayiciya baglanamazsa kapanir. Tarayici bilgisayardan gec acilabilir: tekrar dene.
+        respawn=True,
+        respawn_delay=5.0,
     )
 
     return LaunchDescription(declared_arguments + [driver_node])
