@@ -41,8 +41,10 @@ def generate_launch_description():
         emulate_tty=True,
         parameters=[LaunchConfiguration("params_file")],
         # Surucu tarayiciya baglanamazsa kapanir. Tarayici bilgisayardan gec acilabilir: tekrar dene.
+        # Bekleme, DDS'in kapanan dugumu listeden silme suresinden (10 s) uzun olmali: daha kisa olursa
+        # duplicated_node_checker ayni isimden iki dugum gorur ve MRM baslatir.
         respawn=True,
-        respawn_delay=5.0,
+        respawn_delay=15.0,
     )
 
     return LaunchDescription(declared_arguments + [driver_node])
